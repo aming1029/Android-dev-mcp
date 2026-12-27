@@ -1,0 +1,39 @@
+{
+  "name": "android-dev-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android development MCP with ADB, scrcpy, a companion app, Shizuku and root",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "android-dev-mcp": "dist/server.js"
+  },
+  "scripts": {
+    "setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "tsc -p tsconfig.check.json",
+    "build:helper": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1",
+    "build:helper:offline": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1 -Offline",
+    "setup:scrcpy": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-scrcpy.ps1",
+    "smoke": "tsx scripts/smoke.ts",
+    "verify:host": "tsx scripts/verify-host.ts",
+    "verify:development": "tsx scripts/verify-development.ts",
+    "verify:mirror": "tsx scripts/verify-mirror.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "fast-xml-parser": "^5.3.4",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

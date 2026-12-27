@@ -1,0 +1,9 @@
+buildscript {
+    repositories { google(); mavenCentral(); jcenter() }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:4.0.1'
+        // Matches the Kotlin reflection runtime already used by the local Android toolchain.
+        classpath 'org.jetbrains.kotlin:kotlin-reflect:1.4.10'
+    }
+}
+allprojects { repositories { google(); mavenCentral(); jcenter() } }

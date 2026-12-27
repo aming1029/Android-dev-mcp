@@ -1,0 +1,9 @@
+[mcp_servers.android-dev]
+command = "node"
+args = ["D:/project/android-dev-mcp/dist/server.js"]
+startup_timeout_sec = 120
+tool_timeout_sec = 1200
+
+[mcp_servers.android-dev.env]
+ANDROID_MCP_ADB = "D:/SDK/platform-tools/adb.exe"
+ANDROID_MCP_SCRCPY = "D:/project/android-dev-mcp/tools/scrcpy/scrcpy.exe"

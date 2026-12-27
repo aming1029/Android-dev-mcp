@@ -1,0 +1,17 @@
+{
+  "name": "sample-counter",
+  "packageName": "dev.androidmcp.sample",
+  "steps": [
+    { "action": "stop" },
+    { "action": "launch" },
+    { "action": "assert_foreground" },
+    { "action": "wait_for", "selector": { "text": "计数 0" } },
+    { "action": "tap", "selector": { "description": "增加计数" } },
+    { "action": "assert", "selector": { "text": "计数 1" } },
+    { "action": "tap", "selector": { "description": "测试输入" } },
+    { "action": "text", "text": "Agent 自动回归" },
+    { "action": "assert", "selector": { "text": "Agent 自动回归" } },
+    { "action": "key", "key": "KEYCODE_BACK" },
+    { "action": "screenshot", "label": "completed" }
+  ]
+}

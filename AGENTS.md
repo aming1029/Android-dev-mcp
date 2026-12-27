@@ -1,0 +1,13 @@
+# Android Dev MCP
+
+This is a standalone TypeScript MCP server and a Java Android companion. Keep protocol output on stdout clean. Diagnostics go to stderr.
+
+Run `npm.cmd run check`, `npm.cmd test`, and `npm.cmd run build` after server changes. Run `npm.cmd run build:helper` after Android changes. `npm.cmd run smoke` operates the connected device and installs or updates the companion. Set `ANDROID_MCP_SERIAL` if needed. `ANDROID_MCP_SMOKE_MIRROR=1` adds a visible scrcpy and MKV recording check.
+
+`npm.cmd run verify:host` performs checks, builds and compiled MCP verification without installing or operating a device. npm audit uses the network. Helper and sample builds require cached dependencies. `npm.cmd run build:helper:offline` verifies the pinned hashes in `android/dependencies.lock.json` without accessing repositories. Keep physical-device validation results separate from mock or host results in `VERIFICATION.md`.
+
+Use `Android.use` to acquire device exclusion before interacting with a device. Keep phone-side pause checks. Multi-call sequences should acquire a device lease. Keep setup scoped to the selected device. ADB, Shizuku and root authorization are distinct. Root availability alone never means authorization.
+
+Do not log authentication tokens, text input, pairing codes or raw shell arguments. Keep state and generated APK signing keys out of source control. Preserve the development signing key when rebuilding an installed companion.
+
+Artifacts and state under this project belong to local development. Other projects and connected applications should only be changed when a task calls for it.
