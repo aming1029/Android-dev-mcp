@@ -24,7 +24,9 @@
     "verify:host": "tsx scripts/verify-host.ts",
     "verify:development": "tsx scripts/verify-development.ts",
     "verify:mirror": "tsx scripts/verify-mirror.ts",
-    "verify:workflow": "tsx scripts/verify-workflow.ts"
+    "verify:workflow": "tsx scripts/verify-workflow.ts",
+    "package:release": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1",
+    "verify:release": "tsx scripts/verify-release.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
