@@ -62,6 +62,15 @@ test('startup comparison recomputes samples and rejects incompatible or incomple
   await writeFile(candidate,JSON.stringify({...current,serial:'different'}));await assert.rejects(compareStartupReports(baseline.path,candidate),/different serial/);
   await writeFile(candidate,JSON.stringify({...current,samples:[]}));await assert.rejects(compareStartupReports(baseline.path,candidate),/completed samples/);
   await writeFile(candidate,JSON.stringify({...current,conditions:{...baseline.conditions,settleMs:10}}));await assert.rejects(compareStartupReports(baseline.path,candidate),/different settleMs/);
+  for(const malformed of [
+    {...current,samples:current.samples.map(s=>({...s,totalTimeMs:'fast'}))},
+    {...current,samples:current.samples.map(s=>({...s,index:999}))},
+    {...current,device:{...current.device,fingerprint:null}},
+    {...current,conditions:{...current.conditions,requestedIterations:31}}
+  ]) {
+    await writeFile(candidate,JSON.stringify(malformed));
+    await assert.rejects(compareStartupReports(baseline.path,candidate),/valid completed samples/);
+  }
 }));
 test('startup comparison does not equate missing timings with zero',async()=>fixture(async directory=>{
   const baseline=await profileStartup(startupDevice(directory,['Status: ok']),{packageName:'dev.test.app',warmup:0,iterations:1,settleMs:0});

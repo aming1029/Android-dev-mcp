@@ -1,5 +1,6 @@
 import path from 'node:path';
-import {mkdir, mkdtemp, readFile, writeFile, lstat} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, writeFile, lstat, realpath} from 'node:fs/promises';
+import {config} from './config.js';
 
 type RecordValue = Record<string, unknown>;
 type Status = 'passed' | 'failed' | 'cancelled';
@@ -83,7 +84,7 @@ function errors(value: unknown, excluded: string[] = []): Array<{name: string; d
 }
 
 /** Complete JSON is private. HTML/JUnit and text attachments use a redacted projection. */
-export async function writeRegressionReports(report: unknown, outputDir: string): Promise<{jsonPath: string; htmlPath: string; junitPath: string}> {
+export async function writeRegressionReports(report: unknown, outputDir: string, artifactsDir = config.artifactsDir): Promise<{jsonPath: string; htmlPath: string; junitPath: string}> {
     if(report === null || typeof report !== 'object' || Array.isArray(report))throw new TypeError('Regression report must be an object');
     // Snapshot once so concurrent callers or mutations cannot mix output versions.
     const json = JSON.stringify(report, null, 2);
@@ -104,12 +105,17 @@ export async function writeRegressionReports(report: unknown, outputDir: string)
         // Accept local files only. Never turn a report string into a browser URL.
         if(!filename || /[\x00-\x1f]|^[a-z][a-z0-9+.-]*:/i.test(filename) && !/^[a-z]:[\\/]/i.test(filename) || /^(?:\\\\|\/\/)/.test(filename))return unavailable;
         const resolved = path.resolve(filename);
+        const root = path.resolve(artifactsDir);
+        const relative = path.relative(root, resolved);
+        if(!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative))return unavailable;
         const key = `${kind}:${resolved}`;
         const prior = attachments.get(key);
         if(prior)return {...prior, label: prior.href ? label : unavailable.label};
         try {
-            const info = await lstat(resolved);
-            if(!info.isFile() || info.isSymbolicLink() || info.size > (kind === 'image' ? 32 : 8) * 1024 * 1024)throw new Error('Unavailable artifact');
+            const [rootReal, fileReal, info] = await Promise.all([realpath(root), realpath(resolved), lstat(resolved)]);
+            const realRelative = path.relative(rootReal, fileReal);
+            if(!realRelative || realRelative === '..' || realRelative.startsWith('..' + path.sep) || path.isAbsolute(realRelative) ||
+                !info.isFile() || info.isSymbolicLink() || info.size > (kind === 'image' ? 32 : 8) * 1024 * 1024)throw new Error('Unavailable artifact');
             const data = await readFile(resolved);
             if(kind === 'image' && !data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))throw new Error('PNG evidence required');
             const href = `artifacts/artifact-${++artifactIndex}.${kind === 'image' ? 'png' : 'log'}`;

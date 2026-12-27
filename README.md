@@ -4,11 +4,11 @@
 
 当前实现面向 Windows，Node.js 22 及以上。Android 辅助端最低 Android 8.0。MCP 接口适用于支持 stdio 与图片内容的 Agent 客户端。
 
-目前提供 20 个工具。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。包名、命令行入口和手机辅助端继续沿用 `android-dev-mcp`，方便已有配置继续使用。
+当前源码提供 24 个工具，包含启动性能采样与比较、Perfetto 采集和 Debug SDK 状态读取。公开发布的 v0.1.0 保持其首版工具范围。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。包名、命令行入口和手机辅助端继续沿用 `android-dev-mcp`，方便已有配置继续使用。
 
 ## 下载首个版本
 
-首版 [v0.1.0](https://github.com/aming1029/Android-dev-mcp/releases/tag/v0.1.0) 提供 Windows x64 运行包、辅助 APK、示例 APK、版本清单和 SHA256 校验文件。辅助 APK 独立版本为 0.1.1，协议为 2。
+首版 [v0.1.0](https://github.com/aming1029/Android-dev-mcp/releases/tag/v0.1.0) 提供 Windows x64 运行包、辅助 APK、示例 APK、版本清单和 SHA256 校验文件。辅助 APK 独立版本为 0.1.1，协议为 2。后续源码能力属于下一版本开发内容，尚未作为新 Release 分发。
 
 安装 Node.js 22+ 并准备 ADB，解压运行包后，在解压目录执行下面的命令，生成包含实际路径的 MCP 客户端配置。
 

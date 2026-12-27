@@ -83,13 +83,39 @@ export async function profileStartup(device:DeviceSession,input:StartupOptions,c
   return report;
 }
 
+function isStartupReport(value:unknown):value is StartupReport {
+  if(value===null || typeof value!=='object' || Array.isArray(value))return false;
+  const report=value as Record<string,unknown>,conditions=report.conditions,device=report.device;
+  if(report.schemaVersion!==1 || report.kind!=='startup' || report.success!==true || report.cancelled!==false ||
+      typeof report.serial!=='string' || !report.serial || typeof report.packageName!=='string' || !report.packageName ||
+      typeof report.activity!=='string' || !report.activity || typeof report.at!=='string' || !Number.isFinite(Date.parse(report.at)) ||
+      typeof report.startedAt!=='string' || !Number.isFinite(Date.parse(report.startedAt)) ||
+      conditions===null || typeof conditions!=='object' || Array.isArray(conditions) ||
+      device===null || typeof device!=='object' || Array.isArray(device) || !Array.isArray(report.samples) || !report.samples.length)return false;
+  const c=conditions as Record<string,unknown>,d=device as Record<string,unknown>;
+  if(typeof c.forceStop!=='boolean' || !Number.isInteger(c.settleMs) || Number(c.settleMs)<0 ||
+      !Number.isInteger(c.warmup) || Number(c.warmup)<0 || Number(c.warmup)>5 ||
+      !Number.isInteger(c.requestedIterations) || Number(c.requestedIterations)<1 || Number(c.requestedIterations)>30 ||
+      report.samples.length!==c.requestedIterations || !Number.isInteger(report.warmupCompleted) || report.warmupCompleted!==c.warmup ||
+      !['model','sdk','fingerprint'].every(key=>typeof d[key]==='string'))return false;
+  return report.samples.every((sample,index)=>{
+    if(sample===null || typeof sample!=='object' || Array.isArray(sample))return false;
+    const item=sample as Record<string,unknown>;
+    return item.index===index && typeof item.at==='string' && Number.isFinite(Date.parse(item.at)) &&
+      typeof item.durationMs==='number' && Number.isFinite(item.durationMs) && item.durationMs>=0 &&
+      typeof item.rawPath==='string' && ['status','launchState','activity'].every(key=>item[key]===null || typeof item[key]==='string') &&
+      ['thisTimeMs','totalTimeMs','waitTimeMs'].every(key=>item[key]===null || typeof item[key]==='number' && Number.isSafeInteger(item[key]) && Number(item[key])>=0) &&
+      typeof item.reusedActivity==='boolean';
+  });
+}
+
 export async function compareStartupReports(baselinePath:string,currentPath:string,options:{maxRegressionPercent?:number;minRegressionMs?:number}={}):Promise<unknown> {
   const limit=options.maxRegressionPercent ?? 10,minimum=options.minRegressionMs ?? 10;
   if(!Number.isFinite(limit)||limit<0||!Number.isFinite(minimum)||minimum<0)throw new Error('Regression thresholds must be finite and nonnegative');
   const load=async(file:string):Promise<StartupReport>=>{
     const info=await stat(file);if(!info.isFile()||info.size>8*1024*1024)throw new Error('Startup report must be a regular JSON file under 8 MiB');
-    const value=JSON.parse(await readFile(file,'utf8'));
-    if(value.schemaVersion!==1 || value.kind!=='startup' || value.success!==true || !Array.isArray(value.samples) || value.samples.length===0 || !value.device || !value.conditions || value.samples.length!==value.conditions.requestedIterations)throw new Error('Expected a successful startup profile with completed samples');
+    const value=JSON.parse(await readFile(file,'utf8')) as unknown;
+    if(!isStartupReport(value))throw new Error('Expected a successful startup profile with valid completed samples');
     return value;
   };
   const baseline=await load(baselinePath),current=await load(currentPath);
