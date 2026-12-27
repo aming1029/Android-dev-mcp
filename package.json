@@ -21,6 +21,7 @@
     "build:helper:offline": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1 -Offline",
     "setup:scrcpy": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-scrcpy.ps1",
     "smoke": "tsx scripts/smoke.ts",
+    "regression": "tsx scripts/run-regression.ts",
     "verify:host": "tsx scripts/verify-host.ts",
     "verify:development": "tsx scripts/verify-development.ts",
     "verify:mirror": "tsx scripts/verify-mirror.ts",

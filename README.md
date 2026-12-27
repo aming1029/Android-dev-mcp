@@ -69,6 +69,10 @@ MCP 启动后，若只有一台在线设备，会自动安装或更新辅助 APK
 | `android_build` | Gradle wrapper、APK 候选与 SHA256，支持后台执行 |
 | `android_deploy` | 构建后向指定设备部署并启动 |
 | `android_performance` | PSS、CPU 滚动统计、HWUI 渲染帧和卡顿计数 |
+| `android_startup_profile` | 多次启动采样、冷启动与恢复启动统计、p50/p90 和原始记录 |
+| `android_startup_compare` | 对齐设备与采样条件后比较两份启动报告 |
+| `android_trace` | 采集限时 Perfetto 原始系统 trace，可同步启动应用 |
+| `android_debug_read` | 从显式集成的 Debug SDK 读取应用状态、事件或 SDK 状态 |
 | `android_test` | 多设备回归、截图区域与遮罩、失败诊断、环境恢复，支持后台执行 |
 | `android_job` | 查询后台进度、取消本进程任务、重连后读取保存的结果 |
 | `android_mirror` | 独立 scrcpy 投屏、手动控制和 MKV 录屏 |
@@ -80,6 +84,38 @@ MCP 启动后，若只有一台在线设备，会自动安装或更新辅助 APK
 Windows 停止投屏时优先请求窗口正常关闭，让 scrcpy 完成录屏收尾，等待超时才强制结束。返回的 `forcedStop` 指明是否使用强制终止。`exitCode` 是投屏进程的退出状态，查询该状态本身不会被视为命令执行失败。
 
 `android_development_loop` 提示词可以提供开发闭环指引。它接收 `projectDir`、`packageName` 和可选的 `serial`。
+
+## 启动性能与应用诊断
+
+`android_startup_profile` 默认先强制停止应用，再运行一次预热和五次采样。它保存每次 `am start -W` 原始输出，并计算有数据字段的 p50、p90、平均值和标准差。设置 `forceStop=false` 可测恢复启动。强制停止不会清除应用数据，采样会切换前台应用。
+
+`android_startup_compare` 比较两份成功的 JSON 报告，并验证设备序列号、应用入口、系统指纹与采样设置一致。默认只有 p50 回退超过 10% 且超过 10 毫秒才判为回退。设备温度、编译状态、缓存和后台负载仍会影响结果。
+
+`android_trace` 最长采集 60 秒 Perfetto 原始系统 trace，可先强制停止应用并在 trace 开始后启动它。设备不支持所需的 Perfetto 后台参数时不会启动采集。报告会记录 trace 哈希和清理结果。无法下载时，手机上的 trace 会保留供后续处理。
+
+示例
+
+```json
+{"tool":"android_startup_profile","arguments":{"serial":"bc77823f","packageName":"dev.example.app","iterations":8,"warmup":2}}
+```
+
+```json
+{"tool":"android_trace","arguments":{"serial":"bc77823f","packageName":"dev.example.app","launch":true,"durationMs":15000}}
+```
+
+## Debug SDK 与回归报告
+
+`android_debug_read` 只读取应用明确提供的数据。样例应用已集成 SDK，可返回 route、state、有限事件列表和 SDK 状态。SDK 只在 debuggable 构建中启动，通过 `run-as` 读取应用私有令牌并使用本机 ADB 转发。它不会扫描控件、文件、偏好设置或网络内容。发行构建中 SDK 拒绝启动。
+
+回归步骤可插入 `performance`，在每个选定设备上同步采样 PSS、CPU 和 HWUI 帧计数。该步骤占用设备锁并按指定时间运行，方便把性能数据和同一轮 UI 结果放进一个多设备报告。
+
+独立回归命令可把同一份执行结果写成私有 JSON、脱敏 HTML 和 JUnit XML
+
+```powershell
+npm.cmd run regression -- --spec examples/sample-regression.json --output artifacts/regression-reports
+```
+
+命令运行设备操作前会打印设备状态提示。JSON 留存完整错误与输入，仅用于本机。HTML、JUnit 和附件会做脱敏处理。分享前仍应检查截图中的个人信息。
 
 示例工具参数
 

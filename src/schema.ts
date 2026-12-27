@@ -23,6 +23,7 @@ export const testStep=z.union([
   z.object({action:z.literal('install'),apkPath:z.string()}),
   z.object({action:z.literal('wait'),durationMs:z.number().int().min(0).max(60000)}),
   z.object({action:z.literal('screenshot'),label:z.string().optional()}),
+  z.object({action:z.literal('performance'),durationMs:z.number().int().min(0).max(60000).default(3000),intervalMs:z.number().int().min(500).max(10000).default(1000)}),
   z.object({action:z.literal('assert_image'),baselinePath:z.string(),tolerance:z.number().min(0).max(1).default(0.01),region:imageRegion.optional(),ignoreRegions:z.array(imageRegion).max(50).optional()}),
   z.object({action:z.literal('assert_foreground')}),
 ]);

@@ -4,6 +4,7 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.*;
@@ -17,21 +18,24 @@ public final class MainActivity extends Activity {
     private boolean active;
     private final Shizuku.OnRequestPermissionResultListener permissionListener = (code, result) -> refresh();
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density); }
+    private GradientDrawable surface(int color, int stroke) { GradientDrawable shape = new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(24)); shape.setStroke(dp(1),stroke); return shape; }
     private void addText(LinearLayout layout, String text, int size, int color) {
         TextView view = new TextView(this); view.setText(text); view.setTextSize(size); view.setTextColor(color); view.setPadding(0,dp(8),0,dp(8)); layout.addView(view);
     }
     private Button button(LinearLayout layout, String text, View.OnClickListener action) {
-        Button button = new Button(this); button.setText(text); button.setAllCaps(false); button.setOnClickListener(action); layout.addView(button,new LinearLayout.LayoutParams(-1,dp(56))); return button;
+        Button button = new Button(this); button.setText(text); button.setTextColor(Color.rgb(74,67,58)); button.setAllCaps(false); button.setBackground(surface(Color.rgb(255,255,255),Color.rgb(232,225,214))); button.setOnClickListener(action); LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,dp(56)); params.topMargin=dp(8); button.setElevation(dp(2)); layout.addView(button,params); return button;
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); prefs = getSharedPreferences("bridge",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setStatusBarColor(Color.rgb(240,245,250)); getWindow().setNavigationBarColor(Color.rgb(240,245,250)); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        ScrollView scroll = new ScrollView(this); LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(dp(24),dp(32),dp(24),dp(24)); layout.setBackgroundColor(Color.rgb(240,245,250)); scroll.addView(layout); setContentView(scroll);
-        addText(layout,"Android Dev MCP",28,Color.rgb(20,40,60));
-        addText(layout,"设备上的 Agent 开发助手",16,Color.DKGRAY);
-        status = new TextView(this); status.setTextSize(16); status.setPadding(0,dp(20),0,dp(16)); layout.addView(status);
-        Switch pause = new Switch(this); pause.setText("暂停 Agent 操作"); pause.setTextSize(18); pause.setChecked(prefs.getBoolean("paused",false)); pause.setPadding(0,dp(12),0,dp(24)); layout.addView(pause);
+        final int ink = Color.rgb(61,55,48), muted = Color.rgb(125,115,102), cream = Color.rgb(248,245,238);
+        getWindow().setStatusBarColor(cream); getWindow().setNavigationBarColor(cream); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        ScrollView scroll = new ScrollView(this); LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(dp(20),dp(28),dp(20),dp(24)); layout.setBackgroundColor(cream); scroll.addView(layout); setContentView(scroll);
+        TextView title = new TextView(this); title.setText("Android Dev MCP"); title.setTextSize(28); title.setTypeface(null,1); title.setTextColor(ink); title.setPadding(dp(4),dp(4),0,dp(2)); layout.addView(title);
+        TextView subtitle = new TextView(this); subtitle.setText("设备上的 Agent 开发助手"); subtitle.setTextSize(15); subtitle.setTextColor(muted); subtitle.setPadding(dp(4),0,0,dp(20)); layout.addView(subtitle);
+        LinearLayout statusCard = new LinearLayout(this); statusCard.setOrientation(LinearLayout.VERTICAL); statusCard.setPadding(dp(20),dp(12),dp(20),dp(14)); statusCard.setBackground(surface(Color.argb(224,255,255,255),Color.rgb(232,225,214))); statusCard.setElevation(dp(3)); layout.addView(statusCard,new LinearLayout.LayoutParams(-1,-2));
+        status = new TextView(this); status.setTextSize(16); status.setTextColor(ink); status.setPadding(0,dp(8),0,dp(8)); statusCard.addView(status);
+        Switch pause = new Switch(this); pause.setText("暂停 Agent 操作"); pause.setTextSize(16); pause.setTextColor(ink); pause.setChecked(prefs.getBoolean("paused",false)); pause.setPadding(0,dp(12),0,dp(12)); statusCard.addView(pause);
         pause.setOnCheckedChangeListener((view,checked) -> { prefs.edit().putBoolean("paused",checked).apply(); refresh(); });
         button(layout,"授权 Shizuku",view -> {
             try {
@@ -40,7 +44,7 @@ public final class MainActivity extends Activity {
                 else Toast.makeText(this,"Shizuku 已授权",Toast.LENGTH_SHORT).show();
             } catch(Exception e) { Toast.makeText(this,e.toString(),Toast.LENGTH_LONG).show(); }
         });
-        rootStatus = new TextView(this); rootStatus.setTextSize(14); rootStatus.setPadding(0,dp(12),0,dp(12)); layout.addView(rootStatus);
+        rootStatus = new TextView(this); rootStatus.setTextSize(14); rootStatus.setTextColor(ink); rootStatus.setPadding(dp(4),dp(12),dp(4),dp(12)); layout.addView(rootStatus);
         button(layout,"授权并检测 Root",view -> {
             rootStatus.setText("正在请求 Root，请在权限管理器中确认…");
             new Thread(() -> {
@@ -51,10 +55,11 @@ public final class MainActivity extends Activity {
                 handler.post(() -> { rootStatus.setText(message); refresh(); });
             },"root-check").start();
         });
-        EditText testInput = new EditText(this); testInput.setSingleLine(true); testInput.setHint("输入测试"); testInput.setContentDescription("MCP 输入测试"); layout.addView(testInput);
-        addText(layout,"操作记录",20,Color.rgb(20,40,60));
-        operationLog = new TextView(this); operationLog.setTextSize(14); operationLog.setText("等待操作记录"); layout.addView(operationLog);
-        addText(layout,"中文输入会临时切换输入法并在完成后恢复。Shizuku 和 Root 授权由你在手机上确认。",14,Color.DKGRAY);
+        EditText testInput = new EditText(this); testInput.setSingleLine(true); testInput.setHint("输入测试"); testInput.setTextColor(ink); testInput.setHintTextColor(muted); testInput.setContentDescription("MCP 输入测试"); testInput.setBackground(surface(Color.argb(230,255,255,255),Color.rgb(232,225,214))); testInput.setPadding(dp(16),dp(4),dp(16),dp(4)); LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(-1,dp(56)); inputParams.topMargin=dp(8); layout.addView(testInput,inputParams);
+        addText(layout,"操作记录",20,ink);
+        LinearLayout logCard = new LinearLayout(this); logCard.setPadding(dp(16),dp(12),dp(16),dp(12)); logCard.setBackground(surface(Color.argb(224,255,255,255),Color.rgb(232,225,214))); layout.addView(logCard);
+        operationLog = new TextView(this); operationLog.setTextSize(14); operationLog.setTextColor(ink); operationLog.setText("等待操作记录"); logCard.addView(operationLog);
+        TextView note = new TextView(this); note.setText("中文输入会临时切换输入法并在完成后恢复。Shizuku 和 Root 授权由你在手机上确认。"); note.setTextSize(13); note.setTextColor(muted); note.setPadding(dp(4),dp(16),dp(4),0); layout.addView(note);
         Shizuku.addRequestPermissionResultListener(permissionListener);
         startForegroundService(new Intent(this,BridgeService.class)); refresh();
     }

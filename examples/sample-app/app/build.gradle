@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 android {
+    sourceSets.main.java.srcDir '../../../android-debug-sdk/src/main/java'
     compileSdkVersion 30
     buildToolsVersion '29.0.2'
     compileOptions {

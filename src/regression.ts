@@ -74,6 +74,7 @@ async function perform(device:DeviceSession,step:Regression['steps'][number],pkg
     case 'install':return device.app('install',{apkPath:path.resolve(baseDir,step.apkPath)});
     case 'wait':await delay(step.durationMs,undefined,{signal});return {waitedMs:step.durationMs};
     case 'screenshot': {const {data,...shot}=await device.screenshot();return shot;}
+    case 'performance':return device.performance(pkg,step.durationMs,step.intervalMs);
     case 'assert_image': {
       const shot=await device.screenshot();
       const result=await compareImages(shot.path,path.resolve(baseDir,step.baselinePath),step.tolerance,{region:step.region,ignoreRegions:step.ignoreRegions,diffPath:await device.artifact('png','visual-diff')});

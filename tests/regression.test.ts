@@ -31,6 +31,17 @@ test('multi-device regression keeps other devices running after one failure and 
   assert.ok(report.sessionId);
   assert.equal(report.devices[0].steps[0].diagnosis.classification,'operation-failed');
 });
+test('multi-device regression samples performance on every selected device',async()=>{
+  const sampled:string[]=[];
+  const driver={helper:{guard:async()=>({paused:false})},use:async(serial:string,_name:string,action:(device:any)=>Promise<any>)=>action({
+    foreground:async()=>({packageName:'dev.test.app',component:'dev.test.app/.Main'}),
+    performance:async(pkg:string,durationMs:number,intervalMs:number)=>{sampled.push(serial);return {serial,pkg,durationMs,intervalMs};},
+  })};
+  const spec=regressionSchema.parse({packageName:'dev.test.app',serials:['one','two'],parallel:2,steps:[{action:'performance',durationMs:1000,intervalMs:500}]});
+  const report=await runRegression(driver as unknown as Android,spec);
+  assert.equal(report.passed,true);assert.deepEqual(sampled.sort(),['one','two']);
+  assert.deepEqual(report.devices.map((device:any)=>device.steps[0].result.durationMs),[1000,1000]);
+});
 test('duplicate device requests fail before executing any step',async()=>{
   const spec=regressionSchema.parse({packageName:'dev.test.app',serials:['same','same'],steps:[{action:'screenshot'}]});
   await assert.rejects(runRegression({} as Android,spec),/Duplicate/);

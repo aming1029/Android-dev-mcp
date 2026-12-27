@@ -12,6 +12,7 @@
     { "action": "text", "text": "Agent 自动回归" },
     { "action": "assert", "selector": { "text": "Agent 自动回归" } },
     { "action": "key", "key": "KEYCODE_BACK" },
-    { "action": "screenshot", "label": "completed" }
+    { "action": "screenshot", "label": "completed" },
+    { "action": "performance", "durationMs": 3000, "intervalMs": 1000 }
   ]
 }
