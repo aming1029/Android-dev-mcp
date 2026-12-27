@@ -4,7 +4,7 @@
 
 当前实现面向 Windows，Node.js 22 及以上。Android 辅助端最低 Android 8.0。MCP 接口适用于支持 stdio 与图片内容的 Agent 客户端。
 
-目前提供 17 个工具。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。
+目前提供 20 个工具。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。包名、命令行入口和手机辅助端继续沿用 `android-dev-mcp`，方便已有配置继续使用。
 
 ## 开始使用
 
@@ -45,15 +45,18 @@ MCP 启动后，若只有一台在线设备，会自动安装或更新辅助 APK
 | `android_connect` | 无线配对、连接、mDNS 发现、USB/TCP 模式、端口转发 |
 | `android_lease` | 在多个工具调用之间预留设备，支持释放和到期 |
 | `android_screen` | 精简控件树、截图、裁剪和图像缩放 |
-| `android_ui` | 点击、长按、滑动、按键、Unicode 输入和控件断言 |
+| `android_observe` | 截图、控件树、实际焦点和观察标识 |
+| `android_ui` | 点击、长按、滑动、有限次数滚动查找、Unicode 输入和操作前后检查 |
+| `android_batch` | 单个设备锁内的连续步骤、检查点和失败证据 |
 | `android_app` | 安装、启动、重启、停止、查询、卸载和清除数据 |
 | `android_logs` | 有限条数 Logcat、崩溃缓冲区和保存日志 |
 | `android_shell` | ADB、Shizuku、Root 和自动权限增强 |
 | `android_files` | 文件上传和下载 |
-| `android_build` | 调用项目 Gradle wrapper 并列出 APK 候选 |
+| `android_build` | Gradle wrapper、APK 候选与 SHA256，支持后台执行 |
 | `android_deploy` | 构建后向指定设备部署并启动 |
 | `android_performance` | PSS、CPU 滚动统计、HWUI 渲染帧和卡顿计数 |
-| `android_test` | JSON 多设备回归、控件和截图断言、失败证据 |
+| `android_test` | 多设备回归、截图区域与遮罩、失败诊断、环境恢复，支持后台执行 |
+| `android_job` | 查询后台进度、取消本进程任务、重连后读取保存的结果 |
 | `android_mirror` | 独立 scrcpy 投屏、手动控制和 MKV 录屏 |
 
 `android_doctor` 返回 `hostReady`、`deviceReady` 和逐项检查结果。缺少手机会作为警告报告，不影响电脑端就绪状态。可传 `projectDir` 检查 Gradle wrapper 文件是否存在，不执行项目脚本，不安装或操作手机，也不创建手机连接凭据。ADB 查询可能按其自身行为启动电脑端 ADB 服务。
@@ -92,6 +95,30 @@ Windows 停止投屏时优先请求窗口正常关闭，让 scrcpy 完成录屏�
 
 构建产物超过一个时需要指定 `apkPath`，避免选择错误的 variant。显式 `apkPath` 相对 `projectDir` 解析。构建日志完整保存在 artifacts，工具只返回末尾部分。
 
+## 可靠操作与后台任务
+
+先调用 `android_observe` 获取当前焦点、控件树和可选截图，再将其 `observationId` 与 `guard.expectedPackage` 传给 `android_ui`。目标应用不在前台或控件树已经变化时，调用在发送输入前失败。`guard.verify` 在操作后等待指定控件出现。操作后断言失败时，先重新观察页面并判断实际结果，避免重复提交。
+
+```json
+{"tool":"android_ui","arguments":{"serial":"bc77823f","input":{"action":"tap","selector":{"text":"保存"}},"guard":{"expectedPackage":"dev.example.app","observationId":"REPLACE_WITH_OBSERVATION_ID","verify":{"text":"保存成功"},"timeoutMs":10000}}}
+```
+
+`observationId` 应替换为实际返回的 64 位十六进制值。标识包含设备、窗口焦点和完整控件树，不包含截图像素。截图和控件树按顺序采集，焦点前后相同仍不能保证中间页面完全静止。Canvas 变化、动画或外部人工输入可能超出检查范围。多个显示器焦点不明确时拒绝前台断言。`scroll_to` 的 `maxSwipes` 限制滚动次数，范围为 0 至 12。
+
+`android_batch` 接收 `serial`、`packageName` 和 `steps`，在同一个设备锁内运行，默认检查目标应用实际窗口焦点。单独的 `android_ui` 调用需要明确传入 `guard` 才启用这些检查。
+
+```json
+{"tool":"android_build","arguments":{"projectDir":"D:/path/to/project","tasks":[":app:assembleDebug"],"background":true}}
+```
+
+```json
+{"tool":"android_job","arguments":{"action":"status","jobId":"REPLACE_WITH_JOB_ID"}}
+```
+
+`android_build` 和 `android_test` 的 `background=true` 立即返回任务 ID。使用 `android_job` 的 `list`、`status` 和 `cancel` 管理任务，同一 MCP 进程最多运行 8 项。报告保存在 `artifacts/jobs/`。客户端重连后可读取已保存的进度和结果，服务重启不会恢复或重放设备操作。原进程已退出的未完成任务标记为 `interrupted`。
+
+只有创建任务的 MCP 进程可以取消它。构建取消会终止本次启动的构建进程树并保存已有输出，Gradle 后台 daemon 可能继续存在。回归在步骤间检查取消，显式 `wait` 可中断，已经发出的设备操作等待结束或超时后完成清理。取消可能需要等待设备锁或当前命令，不保证立即返回。手机离线、进程强制退出或断电可能妨碍环境恢复，结果会在可报告时记录恢复失败。
+
 ## 手机端与权限
 
 辅助端页面显示连接状态、Shizuku 状态、Root 状态和最近操作。暂停开关阻止后续 MCP 设备操作。已开始的操作会完成或超时。`android_setup` 仍可查询状态和打开管理页。
@@ -110,15 +137,27 @@ Root 需要设备已有 `su`，再点击“授权并检测 Root”，在设备�
 
 辅助端 Root／Shizuku 命令分别保留最多 32 KiB 的 stdout 和 stderr，避免大输出超过 Binder 事务容量。输出达到上限时 `truncated=true`。大量日志或文件内容应使用 Logcat 保存或文件下载。
 
+辅助端将高权限命令放在独立的两个工作槽位中，连接线程池与队列也有容量上限。命令响应超时会明确提示执行结果未知，调用方不能据此自动重试。状态返回 `activeCommands`、`activeConnections` 和 `queuedConnections`。这些措施已有 JVM 并发测试，但此前真机服务偶发无响应的原始诱因仍未确认。辅助端页面在前台时保持屏幕亮起，离开页面后恢复系统原有行为。
+
 ## 回归与证据
 
 `examples/sample-app` 是独立的计数器和中文输入测试应用，包名为 `dev.androidmcp.sample`。它使用 Gradle 6.5、Android Gradle Plugin 4.0.1、SDK 30 和 build-tools 29.0.2，便于复用本机已存在的工具链。新项目可以使用自己的 Gradle 和 JDK。
 
-`examples/sample-regression.json` 包含停止、启动、前台断言、点击计数、中文输入和截图步骤。回归支持 `tap`、`long_press`、`swipe`、`key`、`text`、`wait_for`、`assert`、`launch`、`stop`、`install`、`wait`、`screenshot`、`assert_image` 和 `assert_foreground`。
+`examples/sample-regression.json` 包含停止、启动、前台断言、点击计数、中文输入和截图步骤。回归支持 `tap`、`long_press`、`swipe`、`scroll_to`、`key`、`text`、`wait_for`、`assert`、`launch`、`stop`、`install`、`wait`、`screenshot`、`assert_image` 和 `assert_foreground`。
 
-指定 `serials` 可测试多台设备，`parallel` 为 1 至 4。同一设备上的一整条回归持有互斥锁，不同设备可并行执行。没有 `serials` 时使用已选择的单台设备。相对 APK 与基线图片路径相对 spec 文件目录解析。第一次失败会保存截图和崩溃日志，其他设备继续运行。
+指定 `serials` 可测试多台设备，`parallel` 为 1 至 4。同一设备上的一整条回归持有互斥锁，不同设备可并行执行。没有 `serials` 时使用已选择的单台设备。相对 APK 与基线图片路径相对 spec 文件目录解析。回归默认 `guardForeground=true`，检查真实窗口焦点，后台仍 resumed 的 Activity 不满足断言。需要跨应用场景时可明确关闭此检查，并自行安排断言。
+
+每次回归生成独立 session ID。第一次失败后分别采集截图、UI 树、焦点、有限崩溃缓冲区和目标进程退出历史，一项采集失败不阻断其他证据。报告记录错误分类和每项可用性，其他设备继续运行。历史崩溃和退出条目标记为 `attribution=unconfirmed`，需要结合时间与进程进一步判断。
 
 截图断言要求基线与实际图像尺寸一致。每个像素任意 RGB 通道相差超过 16 计为不同，`tolerance` 是允许不同像素的比例，默认 0.01。状态栏时间、动态内容和动画会影响比较。基线由调用方提供。
+
+`assert_image` 的 `region` 指定比较矩形，`ignoreRegions` 排除最多 50 个动态区域，矩形均使用原始截图坐标。被忽略像素不计入比较分母。结果附带差异 PNG，失败步骤也保留 `comparison.diffPath`。区域越界、尺寸不同或没有剩余像素时明确报错。
+
+回归顶层 `environment` 可指定 `fontScale`、`rotation` 和 `screenOffTimeoutMs`。执行前读取原设置，结束、失败或取消后按逆序恢复，原来缺省的设置通过删除恢复。字体和旋转可能触发 Activity 重建，需要在步骤中考虑状态重置。
+
+```json
+{"tool":"android_test","arguments":{"background":true,"spec":{"packageName":"dev.example.app","serials":["bc77823f"],"environment":{"fontScale":1.2,"rotation":0,"screenOffTimeoutMs":600000},"steps":[{"action":"launch"},{"action":"assert_foreground"},{"action":"assert_image","baselinePath":"D:/baselines/home.png","ignoreRegions":[{"left":0,"top":0,"width":1080,"height":120}]}]}}}
+```
 
 原始截图保持完整分辨率，返回 Agent 的图片默认缩放至不超过 720 像素宽。`coordinateScale` 和 `crop` 指明图片坐标如何映射到设备坐标。控件 bounds 始终采用设备坐标。
 
@@ -133,6 +172,8 @@ npm.cmd run build:helper:offline
 npm.cmd run verify:host
 npm.cmd run smoke
 npm.cmd run verify:development
+npm.cmd run verify:workflow
+npm.cmd run verify:mirror
 $env:ANDROID_MCP_SMOKE_MIRROR = '1'
 npm.cmd run smoke
 ```
@@ -144,6 +185,10 @@ smoke 会在选中的设备安装或更新辅助端、打开页面、测试中�
 本机实际验证范围与尚需真机的项目记录在 `VERIFICATION.md`，旧版协议的 smoke 记录不能替代当前协议真机验收。
 
 `verify:development` 使用独立示例应用完成离线 Gradle 构建、安装、点击、中文输入和回归，验证失败截图与日志，以及手机端暂停和未授权的高权限调用。它会安装测试应用 `dev.androidmcp.sample`，证据保存在 `artifacts/development-verification.json`。离线构建要求 Gradle 和旧版插件依赖已缓存，首次在其他电脑运行可以去掉脚本中的 `--offline`。
+
+`verify:workflow` 验证后台构建、观察标识、前台拒绝、过期页面拒绝、批量操作、失败诊断、取消与设置恢复、遮罩截图和任务结果持久化。它操作示例应用，并临时调整休眠时间后恢复，证据在 `artifacts/workflow-verification.json`。`verify:mirror` 验证真实 scrcpy 窗口与完整收尾的 MKV。真机脚本应顺序运行，期间保持设备输入独占。
+
+后续功能与硬件验证缺口见 `ROADMAP.md`。Root 已在 K70 实际执行，Shizuku 授权后执行和多台实体设备同时回归仍待补验。
 
 ## 环境变量
 

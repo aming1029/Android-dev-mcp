@@ -24,13 +24,13 @@ try {
   await call('android_setup',{serial,showApp:true});
   await call('android_lease',{serial,action:'acquire',seconds:300});
   await call('android_app',{serial,action:'launch',packageName:config.helperPackage});
-  await call('android_ui',{serial,input:{action:'wait_for',selector:{description:'MCP 输入测试'},timeoutMs:10000}});
+  await call('android_ui',{serial,input:{action:'scroll_to',selector:{description:'MCP 输入测试'},direction:'down',maxSwipes:4},guard:{expectedPackage:config.helperPackage}});
   await call('android_status',{serial});
   const imeBefore=await call('android_shell',{serial,command:'settings get secure default_input_method',mode:'adb'});
   await call('android_ui',{serial,input:{action:'tap',selector:{description:'MCP 输入测试'}}});
   const entered='Agent 中文输入 ✓ '+Date.now();
   await call('android_ui',{serial,input:{action:'text',text:entered}});
-  await call('android_ui',{serial,input:{action:'assert',selector:{text:entered}}});
+  await call('android_ui',{serial,input:{action:'scroll_to',selector:{text:entered},direction:'down',maxSwipes:4},guard:{expectedPackage:config.helperPackage}});
   const imeAfter=await call('android_shell',{serial,command:'settings get secure default_input_method',mode:'adb'});
   assert.equal(imeAfter.stdout,imeBefore.stdout,'Original IME must be restored');
   await call('android_ui',{serial,input:{action:'key',key:'KEYCODE_BACK'}});
@@ -38,7 +38,7 @@ try {
   assert.ok(screen.screenshot.originalWidth>0 && screen.nodes.length>0);
   await call('android_logs',{serial,buffer:'crash',lines:100});
   await call('android_performance',{serial,packageName:config.helperPackage,durationMs:1500});
-  const report=await call('android_test',{spec:{name:'helper-smoke',packageName:config.helperPackage,serials:[serial],steps:[{action:'launch'},{action:'assert_foreground'},{action:'assert',selector:{text:'Android Dev MCP'}},{action:'screenshot'}]}});
+  const report=await call('android_test',{spec:{name:'helper-smoke',packageName:config.helperPackage,serials:[serial],steps:[{action:'launch'},{action:'assert_foreground'},{action:'scroll_to',selector:{text:'Android Dev MCP'},direction:'up',maxSwipes:4},{action:'assert',selector:{text:'Android Dev MCP'}},{action:'screenshot'}]}});
   assert.equal(report.passed,true);
   if(process.env.ANDROID_MCP_SMOKE_MIRROR==='1') {
     await call('android_mirror',{serial,action:'start',record:true});

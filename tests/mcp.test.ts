@@ -15,7 +15,9 @@ test('MCP stdio exposes Android tools, validates action input and provides the d
   try {
     await client.connect(transport);
     const list=await client.listTools();
-    for(const name of ['android_doctor','android_devices','android_ui','android_shell','android_mirror','android_build','android_deploy','android_test','android_performance'])assert.ok(list.tools.some(t=>t.name===name),`missing ${name}`);
+    for(const name of ['android_doctor','android_devices','android_ui','android_shell','android_mirror','android_build','android_deploy','android_test','android_performance','android_observe','android_batch','android_job'])assert.ok(list.tools.some(t=>t.name===name),`missing ${name}`);
+    const jobList=await client.callTool({name:'android_job',arguments:{action:'list'}});
+    assert.ok(!jobList.isError);
     const invalid=await client.callTool({name:'android_ui',arguments:{input:{action:'swipe',x:-1,y:0,endX:10,endY:10}}});
     assert.equal(invalid.isError,true);
     const emptySelector=await client.callTool({name:'android_ui',arguments:{input:{action:'tap',selector:{}}}});

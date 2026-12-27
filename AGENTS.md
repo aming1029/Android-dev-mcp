@@ -1,5 +1,7 @@
 # Android Dev MCP
 
+There are 20 MCP tools. Run device verifiers sequentially. `verify:workflow` checks guarded observations, background jobs, cancellation, restored settings and visual masks on the sample app. Keep its evidence separate from host tests. Observation IDs cover focus and UI nodes, exclude screenshot pixels, and do not make sequential captures atomic. Preserve terminal job states when cancellation races completion. Regression cancellation must allow IME and environment restoration to finish.
+
 This is a standalone TypeScript MCP server and a Java Android companion. Keep protocol output on stdout clean. Diagnostics go to stderr.
 
 Run `npm.cmd run check`, `npm.cmd test`, and `npm.cmd run build` after server changes. Run `npm.cmd run build:helper` after Android changes. `npm.cmd run smoke` operates the connected device and installs or updates the companion. Set `ANDROID_MCP_SERIAL` if needed. `ANDROID_MCP_SMOKE_MIRROR=1` adds a visible scrcpy and MKV recording check.

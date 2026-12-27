@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); prefs = getSharedPreferences("bridge",MODE_PRIVATE);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.rgb(240,245,250)); getWindow().setNavigationBarColor(Color.rgb(240,245,250)); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         ScrollView scroll = new ScrollView(this); LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(dp(24),dp(32),dp(24),dp(24)); layout.setBackgroundColor(Color.rgb(240,245,250)); scroll.addView(layout); setContentView(scroll);
         addText(layout,"Android Dev MCP",28,Color.rgb(20,40,60));
@@ -50,10 +51,10 @@ public final class MainActivity extends Activity {
                 handler.post(() -> { rootStatus.setText(message); refresh(); });
             },"root-check").start();
         });
+        EditText testInput = new EditText(this); testInput.setSingleLine(true); testInput.setHint("输入测试"); testInput.setContentDescription("MCP 输入测试"); layout.addView(testInput);
         addText(layout,"操作记录",20,Color.rgb(20,40,60));
         operationLog = new TextView(this); operationLog.setTextSize(14); operationLog.setText("等待操作记录"); layout.addView(operationLog);
         addText(layout,"中文输入会临时切换输入法并在完成后恢复。Shizuku 和 Root 授权由你在手机上确认。",14,Color.DKGRAY);
-        EditText testInput = new EditText(this); testInput.setSingleLine(true); testInput.setHint("输入测试"); testInput.setContentDescription("MCP 输入测试"); layout.addView(testInput);
         Shizuku.addRequestPermissionResultListener(permissionListener);
         startForegroundService(new Intent(this,BridgeService.class)); refresh();
     }

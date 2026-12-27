@@ -59,7 +59,7 @@ await check('compiled-mcp-protocol',async()=>{
   try {
     await client.connect(transport);
     const tools=await client.listTools();
-    assert.equal(tools.tools.length,17);
+    assert.equal(tools.tools.length,20);
     const prompt=await client.getPrompt({name:'android_development_loop',arguments:{projectDir:path.join(root,'examples/sample-app'),packageName:'dev.androidmcp.sample'}});
     assert.ok(prompt.messages.some(message=>message.content.type==='text'&&message.content.text.includes('dev.androidmcp.sample')));
     const devices=await call('android_devices',{});assert.ok(Array.isArray(devices));

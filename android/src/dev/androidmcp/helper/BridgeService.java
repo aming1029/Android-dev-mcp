@@ -18,12 +18,13 @@ public final class BridgeService extends Service {
     private static volatile BridgeService instance;
     public static JSONObject snapshot() { try { return instance == null ? null : instance.status(); } catch(Exception e) { return null; } }
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService workers = Executors.newFixedThreadPool(4);
+    private final ThreadPoolExecutor workers = new ThreadPoolExecutor(6,6,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<Runnable>(12));
+    private final CommandGate commands = new CommandGate(2);
     private volatile boolean running;
     private volatile IBinder remote;
     private LocalServerSocket server;
     private SharedPreferences prefs;
-    private long lastRequest;
+    private volatile long lastRequest;
     private final ArrayDeque<String> events = new ArrayDeque<>();
     private Shizuku.UserServiceArgs remoteArgs;
     private final ServiceConnection connection = new ServiceConnection() {
@@ -41,7 +42,11 @@ public final class BridgeService extends Service {
         Thread listener = new Thread(() -> {
             try {
                 server = new LocalServerSocket("android_dev_mcp_helper");
-                while (running) { LocalSocket socket = server.accept(); workers.execute(() -> handle(socket)); }
+                while (running) {
+                    LocalSocket socket = server.accept();
+                    try { workers.execute(() -> handle(socket)); }
+                    catch(RejectedExecutionException full) { socket.close();event("连接繁忙，已拒绝额外请求"); }
+                }
             } catch (Exception e) { if (running) event("连接服务异常 " + e.getClass().getSimpleName()); }
         }, "mcp-listener");
         listener.setDaemon(true); listener.start();
@@ -64,6 +69,7 @@ public final class BridgeService extends Service {
         result.put("shizukuAvailable",Shizuku.pingBinder()).put("shizukuGranted",shizukuGranted());
         result.put("shizukuUid",shizukuGranted() ? Shizuku.getUid() : -1);
         result.put("lastRequestAt",lastRequest);
+        result.put("activeCommands",commands.activeCount()).put("activeConnections",workers.getActiveCount()).put("queuedConnections",workers.getQueue().size());
         synchronized(this) { result.put("events",new JSONArray(events)); }
         return result;
     }
@@ -86,8 +92,10 @@ public final class BridgeService extends Service {
     private void handle(LocalSocket socket) {
         try (LocalSocket client = socket) {
             client.setSoTimeout(10000);
+            long readDeadline=SystemClock.elapsedRealtime()+10000;
             ByteArrayOutputStream input = new ByteArrayOutputStream(); int c;
             while ((c = client.getInputStream().read()) != -1 && c != '\n') {
+                if(SystemClock.elapsedRealtime()>readDeadline)throw new IOException("Request read deadline exceeded");
                 if (input.size() >= 1024 * 1024) throw new IOException("Request too large"); input.write(c);
             }
             JSONObject request = new JSONObject(input.toString("UTF-8")), response;
@@ -112,7 +120,14 @@ public final class BridgeService extends Service {
             event("输入文字"); return new JSONObject().put("committed",true);
         }
         if (action.equals("shell")) {
-            String mode = request.getString("mode"); int timeout = request.optInt("timeoutMs",30000); String result;
+            int timeout = Math.max(100,Math.min(60000,request.optInt("timeoutMs",30000)));
+            return new JSONObject(commands.call(() -> executeShell(request,timeout),timeout+9000));
+        }
+        throw new IllegalArgumentException("Unknown action");
+    }
+    private String executeShell(JSONObject request,int timeout) throws Exception {
+            if(prefs.getBoolean("paused",false))throw new IllegalStateException("手机端已暂停 Agent 操作");
+            String mode = request.getString("mode"); String result;
             if (mode.equals("shizuku")) result = shizuku(request.getString("command"),timeout);
             else if (mode.equals("root")) {
                 if (!prefs.getBoolean("rootAuthorized",false)) throw new IllegalStateException("请先在手机端授权 Root");
@@ -120,13 +135,11 @@ public final class BridgeService extends Service {
                 JSONObject check = new JSONObject(result);
                 if (check.optInt("exitCode") != 0 && check.optString("stderr").toLowerCase(Locale.ROOT).contains("denied")) prefs.edit().putBoolean("rootAuthorized",false).apply();
             } else throw new IllegalArgumentException("Unsupported privilege mode");
-            event("执行 " + mode + " 命令"); return new JSONObject(result).put("mode",mode);
-        }
-        throw new IllegalArgumentException("Unknown action");
+            event("执行 " + mode + " 命令"); return new JSONObject(result).put("mode",mode).toString();
     }
     @Override public void onDestroy() {
         instance = null; running = false; try { if(server != null) server.close(); } catch(Exception ignored) {}
         if (remote != null) try { Shizuku.unbindUserService(remoteArgs,connection,true); } catch(Exception ignored) {}
-        workers.shutdownNow(); super.onDestroy();
+        commands.close();workers.shutdownNow(); super.onDestroy();
     }
 }

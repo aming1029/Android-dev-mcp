@@ -6,26 +6,28 @@
 
 ## 当前结果
 
+仓库最终名称按用户确认保留为 `aming1029/Android-dev-mcp`，当前为私有仓库，尚未选择许可证。源码上传不含签名密钥、设备凭据、截图、日志或编译产物。
+
 `npm.cmd run verify:host` 已实际运行成功，11 项检查全部通过。结构化报告位于 `artifacts/host-verification.json`，日志文件路径保存在报告各项结果中。
 
 | 检查 | 结果与证据 |
 | --- | --- |
 | 类型检查 | `src`、`scripts`、`tests` 全部通过，日志为 `artifacts/host-typecheck.log` |
-| 自动测试 | 38 项通过，0 失败，0 跳过，日志为 `artifacts/host-tests.log` |
+| 自动测试 | 58 项通过，0 失败，0 跳过，日志为 `artifacts/host-tests.log` |
 | 服务端构建 | `dist/server.js` 已重新生成 |
 | 辅助 APK 构建 | 使用经过 SHA256 校验的缓存离线构建，Java 编译、D8、打包、对齐、签名与 apksigner 验证成功 |
 | 依赖审计 | `npm audit --audit-level=high` 成功，实际输出为 `found 0 vulnerabilities` |
 | APK 文件检查 | 文件存在，记录了大小与 SHA256 |
 | ADB 检查 | 本机 ADB 可执行文件版本命令成功 |
 | scrcpy 检查 | 已安装的 scrcpy 版本命令成功 |
-| 编译后 MCP 协议 | 实际 stdio 客户端成功握手，列出 17 个工具，读取开发提示词，拒绝无效参数，支持离线停止投屏和释放设备预留 |
+| 编译后 MCP 协议 | 实际 stdio 客户端成功握手，列出 20 个工具，读取开发提示词，拒绝无效参数，支持离线停止投屏和释放设备预留 |
 | MCP 环境诊断 | 实际调用 `android_doctor` 检查电脑工具、APK、设备和示例项目 wrapper，不执行项目脚本 |
 | MCP 构建示例 | 实际调用 `android_build`，使用本机缓存离线构建计数器示例，生成单一 APK |
 
 当前辅助 APK 位于 `android/build/android-dev-helper.apk`，版本为 `0.1.1`，versionCode 为 2，协议版本为 2，最低 API 为 26，target API 为 30。APK SHA256 如下。
 
 ```text
-ce5d97492fd89ed7e3851735610af034f4e670080e064942a51ff1cc8f2f51d1
+3f205ad0aca521622015a906b202f9f24a4efccb5ead1fffe4d7aec45a21a213
 ```
 
 示例产物位于 `examples/sample-app/app/build/outputs/apk/debug/app-debug.apk`。示例使用本机已有的 Gradle 6.5、AGP 4.0.1、SDK 30 和 build-tools 29.0.2。实际业务项目沿用自己的 Gradle wrapper 和 JDK。辅助端目前使用较旧 target API，尚未进行新版 target API 的适配与分发商店验证。
@@ -53,6 +55,13 @@ ce5d97492fd89ed7e3851735610af034f4e670080e064942a51ff1cc8f2f51d1
 - Windows PowerShell 的依赖缓存、离线缺失输入、损坏缓存拒绝，以及本机 HTTP 下载的校验和发布。
 - 真实 MCP 客户端关闭标准输入后，服务端在退出前撤销自身的 ADB forward。该测试保留真实 MCP、Helper RPC、本地 socket 与设备锁，只替换外部 ADB 调用。
 - 显式重启辅助端只针对选定设备，复用已安装 APK，普通握手失败不自动停止应用。
+- 实际窗口焦点与后台 resumed 区分，未知或多显示器歧义焦点拒绝，观察标识对设备、焦点和控件变化敏感。
+- 点击前再次检查焦点、有限滚动查找、操作后控件断言及过期观察拒绝。
+- 后台任务进度、重连读取、取消 owned 进程、取消与完成竞态、终态写盘失败后的错误报告与恢复。
+- 失败证据逐项采集，一项不可用不阻断其余证据，历史崩溃保持未归因。
+- 截图区域、动态区域遮罩、有效比较分母、差异图、越界拒绝及失败报告中的差异图路径。
+- 场景设置成功后恢复、执行失败后恢复、部分配置失败后恢复，以及等待设备锁期间取消不再修改设置。
+- 在真实 JVM 中验证命令槽位饱和拒绝、不可中断工作超时后继续占用槽位，以及释放后恢复执行。本机未跳过此测试。
 
 ## 本轮完成的可靠性修复
 
@@ -76,9 +85,28 @@ Windows 投屏停止会优先请求本进程启动的窗口正常关闭，等待
 
 切换至本地 Unix socket 和协议 2 后，旧开发验证记录了示例的构建、安装和启动成功。严格计数回归在断言“计数 1”时失败，截图显示“计数 4”和额外输入。该记录已保存在 `artifacts/history/20261227-155640/development-verification.json`，断言没有被放宽。崩溃缓冲区包含其他进程的历史信息，不代表示例或辅助端发生崩溃。
 
-最新 `artifacts/smoke-report.json` 中，辅助端安装、启动、中文输入断言、恢复原输入法、截图、日志和性能采样均成功。最后的辅助页面回归在断言标题时失败，截图显示前台已变成示例应用。此前也观察到权限管理器与桌面切换。该独立 smoke 的整体结果仍为失败，没有放宽断言或改写为通过。
+最新 `artifacts/smoke-report.json` 已整体通过。辅助端安装、启动、有限滚动查找、中文输入精确断言、恢复原输入法、截图、日志、性能采样，以及最后的页面标题和前台断言均成功。本轮发现增长的操作记录会把输入框挤出可见区域，已将输入框移到记录上方，并让辅助页面在前台保持亮屏。更早的前台切换失败记录保存在 `artifacts/history/before-github-*/`，原有断言没有放宽。
 
-重启恢复后，`artifacts/development-verification.json` 的 17 项检查全部通过。真实示例回归严格验证计数 0 到 1、中文输入和截图，随后验证性能采样、预期失败时的截图与日志、Root 实际执行、Shizuku 未授权拒绝、手机端暂停后阻止操作，以及恢复后继续执行。该报告与仍失败的辅助页面 smoke 独立记录。
+`artifacts/development-verification.json` 的 17 项检查已在本轮重新运行并全部通过。真实示例回归严格验证计数 0 到 1、中文输入和截图，随后验证性能采样、预期失败时的截图与日志、Root 实际执行、Shizuku 未授权拒绝、手机端暂停后阻止操作，以及恢复后继续执行。
+
+`artifacts/workflow-verification.json` 的 12 项真机检查全部通过，覆盖如下范围。
+
+| 检查 | 验收结果 |
+| --- | --- |
+| 后台构建与 APK 哈希 | 立即返回任务 ID，后台构建完成，产物包含 SHA256 |
+| 页面观察 | 返回截图、实际焦点、稳定焦点标记和观察标识 |
+| 错误前台拒绝 | 未向错误的目标应用发送输入，计数保持不变 |
+| 点击与后置条件 | 携带观察标识点击后精确断言计数 1 |
+| 过期观察拒绝 | 复用旧观察标识被拒绝，计数保持 1 |
+| 批量检查点 | 单个设备锁内完成焦点、点击和计数 2 断言 |
+| 失败证据 | 预期断言失败后返回分类、证据与诊断文件，历史日志保持未归因 |
+| 后台回归取消 | 字体和旋转场景进入等待后取消，未执行后续点击 |
+| 取消后恢复 | 字体、自动旋转和旋转角度恢复原值，示例保持重建后的计数 0 |
+| 截图遮罩 | 排除状态栏后按零比例容差比较，生成差异图 |
+| 健康字段与 Root | 健康字段存在，已授权 Root 实际返回 uid=0 |
+| 重连读取任务 | 客户端与服务重启后保存的任务结果仍可读取 |
+
+字体或旋转设置可导致 Activity 重建。首次新增验证脚本误将先前计数 2 作为恢复后的预期，已改为显式停止再启动示例，并验证取消后的计数 0。生产回归没有改写断言或自动重放。
 
 `artifacts/mirror-verification.json` 已多次通过真实投屏与录屏验收。最新录屏路径、文件大小和日志保存在该报告中。验收要求 EBML 文件头正确、文件大小大于 10000 字节、日志包含 `Recording complete`，并且停止时 `forcedStop=false`。此前无设备的失败报告保存在历史目录中。
 
@@ -88,9 +116,9 @@ Windows 投屏停止会优先请求本进程启动的窗口正常关闭，等待
 
 | 项目 | 当前边界 |
 | --- | --- |
-| 辅助端页面 smoke 的最后回归 | 中文输入与恢复输入法已验证，最后页面标题断言因前台切换仍未通过 |
 | Shizuku | 代码、未授权拒绝及模拟权限选择已验证，实际授权后的 UserService 执行尚未验证 |
 | 多台实体设备 | 并发与失败隔离已用模拟设备验证，尚未同时接入多台真机 |
+| 辅助服务长期稳定性 | 有命令线程隔离、容量上限、超时和健康字段，原始偶发无响应诱因尚未确认 |
 
 性能接口当前返回 PSS、Android cpuinfo 滚动统计及 HWUI 渲染计数。通用实时 FPS 尚未实现，`fps` 明确返回 null。
 
@@ -98,17 +126,20 @@ Windows 投屏停止会优先请求本进程启动的窗口正常关闭，等待
 
 | 文件或目录 | 作用 |
 | --- | --- |
-| `src/server.ts` | MCP 注册、17 个工具、开发提示词与退出清理 |
+| `src/server.ts` | MCP 注册、20 个工具、开发提示词与退出清理 |
 | `src/doctor.ts` | 不操作设备的电脑端诊断与项目 wrapper 检查 |
 | `src/adb.ts`、`src/helper.ts` | 设备连接、辅助 APK 安装与认证通道 |
 | `src/android.ts`、`src/privilege.ts` | UI、截图、中文输入、应用操作、日志、采样与权限选择 |
 | `src/locks.ts`、`src/mirror.ts` | 跨进程设备协调和独立投屏进程管理 |
 | `src/build.ts`、`src/regression.ts` | 项目构建、APK 发现与回归执行 |
+| `src/observation.ts`、`src/diagnostics.ts` | 焦点检查、观察标识与独立失败证据 |
+| `src/jobs.ts`、`src/environment.ts` | 后台任务、保存进度、取消和场景设置恢复 |
 | `android/src/` | 原生管理页面、BridgeService、输入法和 Shizuku UserService |
 | `scripts/setup.ps1` | 本机依赖、服务端、辅助 APK 和 scrcpy 安装入口 |
 | `scripts/android-dependencies.ps1`、`android/dependencies.lock.json` | 辅助端依赖哈希、缓存校验和离线构建 |
 | `scripts/verify-host.ts` | 无手机操作的电脑端验收入口 |
 | `scripts/smoke.ts`、`scripts/verify-development.ts`、`scripts/verify-mirror.ts` | 需要设备的专项验收 |
+| `scripts/verify-workflow.ts` | 新增观察、后台任务、取消、环境恢复和截图遮罩的真机验收 |
 | `examples/codex.toml`、`examples/mcp.json` | 客户端接入示例，尚未写入全局配置 |
 
 Context7 查询在开发期间不可用。Shizuku 接口依据官方源码核对，MCP 接口依据本机安装的 SDK、编译结果和实际 stdio 测试核对。Root 已通过真机执行验证，Shizuku 保留上述验收限制。
@@ -122,10 +153,11 @@ Set-Location D:/project/android-dev-mcp
 npm.cmd run verify:host
 ```
 
-真机恢复连接后可使用以下现成脚本。它们会安装或更新应用并执行设备操作，回归期间应保持设备输入独占。
+可使用以下现成脚本复验。它们会安装或更新应用并执行设备操作，应顺序运行，回归期间保持设备输入独占。
 
 ```powershell
 npm.cmd run smoke
 npm.cmd run verify:development
+npm.cmd run verify:workflow
 npm.cmd run verify:mirror
 ```

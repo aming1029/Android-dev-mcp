@@ -73,3 +73,47 @@ test('unavailable audit storage cannot turn a completed device action into failu
     await assert.rejects(android.use('fixture','test-failure',async()=>{throw new Error('Original action failed');}),/Original action failed/);
   } finally {Object.assign(config,previous);await rm(dir,{recursive:true,force:true});}
 });
+
+test('guarded UI refuses the wrong foreground without sending an input command',async()=>{
+  const android=new Android();const calls:string[]=[];
+  android.helper.guard=async()=>ready();
+  android.adb.shell=async(_serial,command)=>{calls.push(command);return result(command==='dumpsys window displays'?'mCurrentFocus=Window{a u0 dev.other/.Main}':'topResumedActivity=ActivityRecord{a u0 dev.target/.Main}');};
+  await assert.rejects(new DeviceSession('fixture',android).ui({action:'tap',x:10,y:20},{expectedPackage:'dev.target'}),/Foreground mismatch/);
+  assert.equal(calls.some(command=>command.startsWith('input ')),false);
+});
+
+test('guarded UI catches a foreground change while resolving a selector',async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'android-mcp-foreground-'));
+  const previous=config.artifactsDir;config.artifactsDir=dir;
+  const android=new Android();let focusReads=0,inputs=0;
+  android.helper.guard=async()=>ready();android.adb.args=async()=>result();
+  android.adb.shell=async(_serial,command)=>{
+    if(command==='dumpsys window displays')return result(`mCurrentFocus=Window{a u0 ${++focusReads===1?'dev.target':'dev.other'}/.Main}`);
+    if(command.startsWith('cat '))return result('<hierarchy><node text="save" enabled="true" bounds="[0,0][100,100]"/></hierarchy>');
+    if(command.startsWith('input '))inputs++;
+    return result();
+  };
+  try {
+    await assert.rejects(new DeviceSession('fixture',android).ui({action:'tap',selector:{text:'save'}},{expectedPackage:'dev.target'}),/Foreground mismatch/);
+    assert.equal(inputs,0);
+  } finally {config.artifactsDir=previous;await rm(dir,{recursive:true,force:true});}
+});
+
+test('scroll-to finds offscreen elements within a bounded number of swipes',async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'android-mcp-scroll-'));
+  const previous=config.artifactsDir;config.artifactsDir=dir;
+  const android=new Android();let swipes=0;
+  android.helper.guard=async()=>ready();android.adb.args=async()=>result();
+  android.adb.shell=async(_serial,command)=>{
+    if(command==='wm size')return result('Physical size: 1440x3200\nOverride size: 1080x2400');
+    if(command.startsWith('input swipe')){swipes++;return result();}
+    if(command.startsWith('cat '))return result('<hierarchy><node text="'+(swipes>0?'target':'loading')+'" bounds="[20,100][200,200]"/></hierarchy>');
+    return result();
+  };
+  try {
+    const value:any=await new DeviceSession('fixture',android).ui({action:'scroll_to',selector:{text:'target'},direction:'down',maxSwipes:2});
+    assert.equal(value.matched.text,'target');assert.equal(swipes,1);
+    await assert.rejects(new DeviceSession('fixture',android).ui({action:'scroll_to',selector:{text:'missing'},direction:'up',maxSwipes:1}),/UI node not found/);
+    assert.equal(swipes,2);
+  } finally {config.artifactsDir=previous;await rm(dir,{recursive:true,force:true});}
+});
