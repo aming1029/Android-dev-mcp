@@ -8,7 +8,7 @@ import {config} from './config.js';
 import {Adb} from './adb.js';
 export interface HelperStatus {version:number;paused:boolean;rootAuthorized:boolean;shizukuAvailable:boolean;shizukuGranted:boolean;shizukuUid:number;events:string[];lastRequestAt:number}
 class HelperProtocolError extends Error {}
-function validateStatus(value:any):HelperStatus {
+export function validateStatus(value:any):HelperStatus {
   if(!value || value.version!==config.helperVersion)throw new HelperProtocolError('Helper protocol version mismatch. Rebuild or update the companion and MCP together.');
   if(!['paused','rootAuthorized','shizukuAvailable','shizukuGranted'].every(key=>typeof value[key]==='boolean') ||
      !Number.isInteger(value.shizukuUid) || !Number.isFinite(value.lastRequestAt) ||
@@ -18,15 +18,22 @@ function validateStatus(value:any):HelperStatus {
   return value;
 }
 export async function rpc(port:number,token:string,request:Record<string,unknown>,timeoutMs=35000):Promise<any> {
+  return rpcAt('127.0.0.1',port,token,request,timeoutMs,3*1024*1024);
+}
+export async function rpcLan(host:string,port:number,token:string,request:Record<string,unknown>,timeoutMs=35000):Promise<any> {
+  return rpcAt(host,port,token,request,timeoutMs,12*1024*1024);
+}
+async function rpcAt(host:string,port:number,token:string,request:Record<string,unknown>,timeoutMs:number,maxBytes:number):Promise<any> {
   return new Promise((resolve,reject)=>{
-    const socket=createConnection({host:'127.0.0.1',port});
-    let buffer='';
+    const socket=createConnection({host,port});
+    let buffer='',bytes=0;
     const timer=setTimeout(()=>{socket.destroy(new Error('Helper request timed out'));},timeoutMs);
     socket.setEncoding('utf8');
     socket.on('connect',()=>socket.write(JSON.stringify({...request,token})+'\n'));
     socket.on('data',chunk=>{
+      bytes+=Buffer.byteLength(chunk,'utf8');
       buffer+=chunk;
-      if(buffer.length>3*1024*1024){socket.destroy(new Error('Helper response too large'));return;}
+      if(bytes>maxBytes){socket.destroy(new Error('Helper response too large'));return;}
       const end=buffer.indexOf('\n');
       if(end<0)return;
       try {

@@ -58,7 +58,7 @@ test('first use installs only the selected device and cached protocol changes ar
     assert.equal(stops,0,'Connection failures must not silently stop the companion');
     paused=false;
     const restarted=await helper.restart('selected-device');
-    assert.equal(restarted.version,2);assert.equal(stops,1);assert.equal(installs,1);
+    assert.equal(restarted.version,config.helperVersion);assert.equal(stops,1);assert.equal(installs,1);
   } finally {await helper.close();await new Promise<void>(r=>gateway.close(()=>r()));Object.assign(config,previous);await rm(dir,{recursive:true,force:true});}
 });
 

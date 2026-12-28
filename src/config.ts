@@ -15,6 +15,6 @@ export const config = {
   serial: process.env.ANDROID_MCP_SERIAL || undefined,
   autoSetup: process.env.ANDROID_MCP_AUTO_SETUP !== '0',
   helperPackage: 'dev.androidmcp.helper',
-  helperVersion: 2,
+  helperVersion: 3,
   helperSocket: 'android_dev_mcp_helper',
 };

@@ -26,6 +26,7 @@
     "verify:development": "tsx scripts/verify-development.ts",
     "verify:mirror": "tsx scripts/verify-mirror.ts",
     "verify:workflow": "tsx scripts/verify-workflow.ts",
+    "verify:wireless": "tsx scripts/verify-wireless.ts",
     "package:release": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1",
     "verify:release": "tsx scripts/verify-release.ts"
   },

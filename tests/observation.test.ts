@@ -23,3 +23,10 @@ test('observation fingerprints change with device, focus and UI state',()=>{
   assert.equal(observationFingerprint(a),observationFingerprint({...a}));
   for(const changed of [{...a,serial:'two'},{...a,nodes:[{text:'1'}]},{...a,foreground:{packageName:'dev.other',component:'dev.other/.Main'}}])assert.notEqual(observationFingerprint(a),observationFingerprint(changed));
 });
+
+test('projection virtual displays do not obscure default display focus and cannot substitute for it',()=>{
+  const focused='mCurrentFocus=Window{a u0 dev.target/.Main}';
+  const state=parseForeground(`Display: mDisplayId=8\nmCurrentFocus=null\nmInputMethodWindow=null  Display: mDisplayId=0 (organized)\n${focused}`,'');
+  assertForeground(state,'dev.target');
+  assert.equal(parseForeground(`Display: mDisplayId=0\nmCurrentFocus=null\nDisplay: mDisplayId=8\n${focused}`,'').packageName,null);
+});

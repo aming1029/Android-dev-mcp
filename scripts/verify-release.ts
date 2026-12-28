@@ -49,9 +49,9 @@ try {
     const probe=await run(process.execPath,['--input-type=module','-e',"import sharp from 'sharp';const image=await sharp({create:{width:4,height:4,channels:3,background:'white'}}).png().toBuffer();if((await sharp(image).metadata()).width!==4)throw new Error('Image decode failed');console.log('NATIVE_IMAGE_OK');"],{cwd:runtime});
     assert.match(probe.stdout.toString(),/NATIVE_IMAGE_OK/);
   });
-  await check('relocated-mcp-stdio-and-twenty-tools',async()=>{
+  await check('relocated-mcp-stdio-and-tools',async()=>{
     await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(runtime,'dist/server.js')],cwd:runtime,env:environment,stderr:'inherit'}));
-    const listed=await client.listTools();assert.equal(listed.tools.length,20);
+    const listed=await client.listTools();assert.equal(listed.tools.length,25);
     assert.ok(listed.tools.some(tool=>tool.name==='android_observe'));
     assert.ok(listed.tools.some(tool=>tool.name==='android_job'));
     const response=await client.callTool({name:'android_devices',arguments:{}});

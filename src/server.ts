@@ -5,6 +5,7 @@ import {z,type ZodRawShape} from 'zod';
 import {readFile,writeFile,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {Android} from './android.js';
+import {Wireless,wirelessSchema} from './wireless.js';
 import {config} from './config.js';
 import {Mirrors} from './mirror.js';
 import {buildProject,readJson} from './build.js';
@@ -16,6 +17,7 @@ import {captureTrace,compareStartupReports,profileStartup} from './profiling.js'
 import {inspectDebugApp} from './debug.js';
 
 const android=new Android(), mirrors=new Mirrors(), jobs=new Jobs(path.join(config.artifactsDir,'jobs'));
+const wireless=new Wireless(android.locks);
 const server=new McpServer({name:'android-dev-mcp',version:'0.1.0'},{instructions:'Use android_devices to discover targets. Specify serial when multiple devices are online. First use installs the companion APK. Prefer UI selectors and compact trees. Screenshot image coordinates may be scaled, use coordinateScale and crop offsets. Use android_lease for sequences spanning tool calls. Phone-side pause blocks operations. Root and Shizuku require authorization on the phone. Build and regression may take several minutes.'});
 const text=(value:unknown)=>({type:'text' as const,text:JSON.stringify(value,null,2)});
 function tool<T extends ZodRawShape>(name:string,description:string,schema:T,action:(args:z.infer<z.ZodObject<T>>)=>Promise<any>,readOnly=false):void {
@@ -64,6 +66,7 @@ tool('android_connect','Manage ADB wireless pairing, connections, USB mode and s
     return (await android.adb.on(d.serial,args)).stdout.toString();
   });
 });
+tool('android_wireless','Direct LAN companion connection without ADB. Enable LAN in the APK and use its address and token. status reads device and permission state. screenshot needs active system screen sharing. UI defaults to accessibility, then authorized Shizuku or Root. tree needs accessibility. Accessibility text replaces focused field contents. Coordinates are full display pixels, convert scaled screenshots using coordinateScaleX/Y. viewer_start returns a local browser console for continuous screenshots and mouse control. viewer_stop works with the phone offline. Shell needs authorized Shizuku or Root. Mutations are never automatically replayed.',wirelessSchema,a=>wireless.run(a));
 tool('android_lease','Reserve a device for this MCP process across multiple calls. Leases expire after the requested TTL or the owner process exits.',{serial,action:z.enum(['acquire','release','status']),seconds:z.number().int().min(10).max(3600).default(300)},async a=>{
   const target=a.action==='acquire'?(await android.adb.select(a.serial)).serial:(a.serial || config.serial || (await android.adb.select()).serial);
   return android.locks.lease(target,a.action,a.seconds);
@@ -136,7 +139,7 @@ let closing=false;
 async function shutdown():Promise<void> {
   if(closing)return;closing=true;
   await jobs.close().catch(()=>{});
-  await Promise.allSettled([mirrors.close(),android.helper.close()]);await server.close();
+  await Promise.allSettled([mirrors.close(),wireless.close(),android.helper.close()]);await server.close();
 }
 const transport=new StdioServerTransport();
 transport.onclose=()=>{void shutdown();};

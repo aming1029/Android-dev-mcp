@@ -28,9 +28,14 @@ try {
   await call('android_status',{serial});
   const imeBefore=await call('android_shell',{serial,command:'settings get secure default_input_method',mode:'adb'});
   await call('android_ui',{serial,input:{action:'tap',selector:{description:'MCP 输入测试'}}});
+  const before=await call('android_screen',{serial,view:'tree'});
+  const fieldText=before.nodes.find((node:any)=>node.description==='MCP 输入测试')?.text ?? '';
+  // uiautomator can expose the empty field's hint as its text on Android 16.
+  const previousText=fieldText==='输入测试'?'':fieldText;
+  await call('android_ui',{serial,input:{action:'key',key:'KEYCODE_MOVE_END'}});
   const entered='Agent 中文输入 ✓ '+Date.now();
   await call('android_ui',{serial,input:{action:'text',text:entered}});
-  await call('android_ui',{serial,input:{action:'scroll_to',selector:{text:entered},direction:'down',maxSwipes:4},guard:{expectedPackage:config.helperPackage}});
+  await call('android_ui',{serial,input:{action:'scroll_to',selector:{text:previousText+entered},direction:'down',maxSwipes:4},guard:{expectedPackage:config.helperPackage}});
   const imeAfter=await call('android_shell',{serial,command:'settings get secure default_input_method',mode:'adb'});
   assert.equal(imeAfter.stdout,imeBefore.stdout,'Original IME must be restored');
   await call('android_ui',{serial,input:{action:'key',key:'KEYCODE_BACK'}});

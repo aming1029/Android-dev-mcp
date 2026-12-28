@@ -53,7 +53,7 @@ if (-not (Test-Path -LiteralPath $SampleApk)) { throw 'Build the sample app befo
 Copy-Item -LiteralPath $SampleApk -Destination (Join-Path $ReleaseRoot ('android-dev-sample-v' + $Version + '.apk'))
 $SourceCommit = (& git -C $ProjectRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Could not identify source commit' }
-$Manifest = [ordered]@{ version=$Version; sourceCommit=$SourceCommit; platform='win32'; architecture='x64'; nodeRequirement=$Package.engines.node; helperVersion=$HelperVersion; helperVersionCode=[int]$HelperCode; helperProtocol=2; helperSha256=(Get-FileHash -LiteralPath (Join-Path $ProjectRoot 'android/build/android-dev-helper.apk') -Algorithm SHA256).Hash.ToLowerInvariant(); samplePackage='dev.androidmcp.sample'; packagedAt=[DateTime]::UtcNow.ToString('o'); includesNode=$false; includesAdb=$false; includesScrcpy=$false }
+$Manifest = [ordered]@{ version=$Version; sourceCommit=$SourceCommit; platform='win32'; architecture='x64'; nodeRequirement=$Package.engines.node; helperVersion=$HelperVersion; helperVersionCode=[int]$HelperCode; helperProtocol=3; helperSha256=(Get-FileHash -LiteralPath (Join-Path $ProjectRoot 'android/build/android-dev-helper.apk') -Algorithm SHA256).Hash.ToLowerInvariant(); samplePackage='dev.androidmcp.sample'; packagedAt=[DateTime]::UtcNow.ToString('o'); includesNode=$false; includesAdb=$false; includesScrcpy=$false }
 $ManifestJson = $Manifest | ConvertTo-Json -Depth 20
 [IO.File]::WriteAllText((Join-Path $Runtime 'release-manifest.json'), $ManifestJson, $Utf8)
 [IO.File]::WriteAllText((Join-Path $ReleaseRoot 'release-manifest.json'), $ManifestJson, $Utf8)
