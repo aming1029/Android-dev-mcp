@@ -30,7 +30,7 @@ test('first use installs only the selected device and cached protocol changes ar
   class DeviceIo extends Adb {
     override async args(serial:string,args:string[]):Promise<CommandResult> {
       touched.add(serial);
-      if(args[0]==='dumpsys')return result(`versionCode=${installed?config.helperVersion:0}`);
+      if(args[0]==='dumpsys')return result(`versionCode=${installed?config.helperVersionCode:0}`);
       if(args[0]==='am'&&args[1]==='force-stop')stops++;
       const at=args.indexOf('token');if(at>=0)token=args[at+1]!;
       return result('');
@@ -60,6 +60,32 @@ test('first use installs only the selected device and cached protocol changes ar
     const restarted=await helper.restart('selected-device');
     assert.equal(restarted.version,config.helperVersion);assert.equal(stops,1);assert.equal(installs,1);
   } finally {await helper.close();await new Promise<void>(r=>gateway.close(()=>r()));Object.assign(config,previous);await rm(dir,{recursive:true,force:true});}
+});
+
+test('helper installation compares Android versionCode independently from the wire protocol',async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'android-mcp-upgrade-'));
+  const previous={stateDir:config.stateDir,helperApk:config.helperApk};
+  config.stateDir=dir;config.helperApk=path.join(dir,'helper.apk');
+  await writeFile(config.helperApk,'fixture APK');
+  assert.notEqual(config.helperVersionCode,config.helperVersion);
+  try {
+    for(const installedVersion of [config.helperVersionCode-1,config.helperVersionCode+1]) {
+      let installs=0;
+      class VersionIo extends Adb {
+        override async args(_serial:string,args:string[]):Promise<CommandResult> {
+          assert.equal(args[0],'dumpsys');return result(`versionCode=${installedVersion}`);
+        }
+        override async on(_serial:string,args:string[]):Promise<CommandResult> {
+          assert.equal(args[0],'install');installs++;throw new Error('INSTALL_REQUIRED');
+        }
+      }
+      const helper=new Helper(new VersionIo());
+      try {
+        await assert.rejects(helper.ensure('upgrade-device'),installedVersion<config.helperVersionCode?/INSTALL_REQUIRED/:/newer than this MCP/);
+        assert.equal(installs,installedVersion<config.helperVersionCode?1:0);
+      } finally {await helper.close();}
+    }
+  } finally {Object.assign(config,previous);await rm(dir,{recursive:true,force:true});}
 });
 
 test('device selection never reconnects an unauthorized target or a USB serial',async()=>{

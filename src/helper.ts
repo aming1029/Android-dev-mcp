@@ -78,12 +78,12 @@ export class Helper {
     catch(e:any){if(e.code!=='ENOENT')throw e;token=randomBytes(32).toString('hex');await writeFile(file,token,{mode:0o600});}
     const installed=await this.adb.args(serial,['dumpsys','package',config.helperPackage]);
     const version=Number(installed.stdout.toString('utf8').match(/versionCode=(\d+)/)?.[1] || 0);
-    if(version>config.helperVersion)throw new Error('Installed helper is newer than this MCP. Update the MCP before connecting.');
+    if(version>config.helperVersionCode)throw new Error('Installed helper is newer than this MCP. Update the MCP before connecting.');
     const hash=existsSync(config.helperApk)?createHash('sha256').update(await readFile(config.helperApk)).digest('hex'):null;
     const installedHashFile=path.join(config.stateDir,`${key}.installed`);
     let previousHash:string|undefined;
     try {previousHash=await readFile(installedHashFile,'utf8');}catch(e:any){if(e.code!=='ENOENT')throw e;}
-    if(version < config.helperVersion || (hash!==null && hash!==previousHash)) {
+    if(version < config.helperVersionCode || (hash!==null && hash!==previousHash)) {
       if(!existsSync(config.helperApk))throw new Error(`Build the helper APK first with npm run build:helper. Missing ${config.helperApk}`);
       console.error(`[android-dev-mcp] Installing helper on ${serial}`);
       await this.adb.on(serial,['install','-r','-g',config.helperApk],{timeoutMs:120000});

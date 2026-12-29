@@ -18,7 +18,7 @@ import {inspectDebugApp} from './debug.js';
 
 const android=new Android(), mirrors=new Mirrors(), jobs=new Jobs(path.join(config.artifactsDir,'jobs'));
 const wireless=new Wireless(android.locks);
-const server=new McpServer({name:'android-dev-mcp',version:'0.1.0'},{instructions:'Use android_devices to discover targets. Specify serial when multiple devices are online. First use installs the companion APK. Prefer UI selectors and compact trees. Screenshot image coordinates may be scaled, use coordinateScale and crop offsets. Use android_lease for sequences spanning tool calls. Phone-side pause blocks operations. Root and Shizuku require authorization on the phone. Build and regression may take several minutes.'});
+const server=new McpServer({name:'android-dev-mcp',version:'0.2.0'},{instructions:'Use android_devices to discover targets. Specify serial when multiple devices are online. First use installs the companion APK. Prefer UI selectors and compact trees. Screenshot image coordinates may be scaled, use coordinateScale and crop offsets. Use android_lease for sequences spanning tool calls. Phone-side pause blocks operations. Root and Shizuku require authorization on the phone. Build and regression may take several minutes.'});
 const text=(value:unknown)=>({type:'text' as const,text:JSON.stringify(value,null,2)});
 function tool<T extends ZodRawShape>(name:string,description:string,schema:T,action:(args:z.infer<z.ZodObject<T>>)=>Promise<any>,readOnly=false):void {
   server.registerTool<ZodRawShape,ZodRawShape>(name,{description,inputSchema:schema,annotations:{readOnlyHint:readOnly,destructiveHint:['android_shell','android_app','android_files'].includes(name),openWorldHint:false}},async(args)=>{

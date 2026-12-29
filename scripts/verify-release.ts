@@ -25,6 +25,8 @@ try {
     const manifest=JSON.parse(await readFile(path.join(runtime,'release-manifest.json'),'utf8'));
     const pkg=JSON.parse(await readFile(path.join(runtime,'package.json'),'utf8'));
     assert.equal(manifest.version,pkg.version);
+    assert.equal(manifest.helperProtocol,config.helperVersion);
+    assert.equal(manifest.helperVersionCode,config.helperVersionCode);
     assert.equal(manifest.platform,process.platform);assert.equal(manifest.architecture,process.arch);
     assert.equal(createHash('sha256').update(await readFile(path.join(runtime,'android/build/android-dev-helper.apk'))).digest('hex'),manifest.helperSha256);
     assert.match(manifest.sourceCommit,/^[a-f0-9]{40}$/);
@@ -52,6 +54,9 @@ try {
   await check('relocated-mcp-stdio-and-tools',async()=>{
     await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(runtime,'dist/server.js')],cwd:runtime,env:environment,stderr:'inherit'}));
     const listed=await client.listTools();assert.equal(listed.tools.length,25);
+    const pkg=JSON.parse(await readFile(path.join(runtime,'package.json'),'utf8'));
+    assert.equal(client.getServerVersion()?.version,pkg.version);
+    assert.ok(listed.tools.some(tool=>tool.name==='android_wireless'));
     assert.ok(listed.tools.some(tool=>tool.name==='android_observe'));
     assert.ok(listed.tools.some(tool=>tool.name==='android_job'));
     const response=await client.callTool({name:'android_devices',arguments:{}});

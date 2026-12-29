@@ -25,7 +25,7 @@ test('closing MCP stdin releases the owned ADB forward before the client termina
   const code=`import {Adb} from ${moduleUrl('adb.ts')};import {writeFile} from 'node:fs/promises';
 const result=stdout=>({stdout:Buffer.from(stdout),stderr:'',exitCode:0,durationMs:0});
 Adb.prototype.command=async(args)=>{if(args[0]==='devices')return result('List of devices attached\\nfixture device\\n');throw new Error('Unexpected host command');};
-Adb.prototype.args=async(serial,args)=>result(args[0]==='dumpsys'?'versionCode=${config.helperVersion}':'');
+Adb.prototype.args=async(serial,args)=>result(args[0]==='dumpsys'?'versionCode=${config.helperVersionCode}':'');
 Adb.prototype.on=async(serial,args)=>{if(args[0]==='forward'&&args[1]==='tcp:0')return result('${address.port}');if(args[0]==='forward'&&args[1]==='--remove'){await writeFile(${JSON.stringify(marker)},JSON.stringify({serial,args}));return result('');}throw new Error('Unexpected device command');};
 await import(${moduleUrl('server.ts')});`;
   const client=new Client({name:'android-shutdown-test',version:'1'});

@@ -16,5 +16,6 @@ export const config = {
   autoSetup: process.env.ANDROID_MCP_AUTO_SETUP !== '0',
   helperPackage: 'dev.androidmcp.helper',
   helperVersion: 3,
+  helperVersionCode: 4,
   helperSocket: 'android_dev_mcp_helper',
 };

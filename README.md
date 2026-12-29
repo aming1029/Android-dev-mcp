@@ -4,19 +4,19 @@
 
 当前实现面向 Windows，Node.js 22 及以上。Android 辅助端最低 Android 8.0。MCP 接口适用于支持 stdio 与图片内容的 Agent 客户端。
 
-当前源码提供 25 个工具，包含启动性能采样与比较、Perfetto 采集和 Debug SDK 状态读取。公开发布的 v0.1.0 保持其首版工具范围。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。包名、命令行入口和手机辅助端继续沿用 `android-dev-mcp`，方便已有配置继续使用。
+当前源码提供 25 个工具，包含启动性能采样与比较、Perfetto 采集和 Debug SDK 状态读取。v0.2.0 运行包包含上述能力和局域网控制台。没有在线手机时可以先使用 `android_doctor` 检查电脑端环境并获取修复建议。包名、命令行入口和手机辅助端继续沿用 `android-dev-mcp`，方便已有配置继续使用。
 
-## 下载首个版本
+## 下载发布版本
 
-首版 [v0.1.0](https://github.com/aming1029/Android-dev-mcp/releases/tag/v0.1.0) 提供 Windows x64 运行包、辅助 APK、示例 APK、版本清单和 SHA256 校验文件。辅助 APK 独立版本为 0.1.1，协议为 2。后续源码能力属于下一版本开发内容，尚未作为新 Release 分发。
+[v0.2.0](https://github.com/aming1029/Android-dev-mcp/releases/tag/v0.2.0) 提供 Windows x64 运行包、辅助 APK、示例 APK、版本清单和 SHA256 校验文件。辅助 APK 独立版本为 0.1.3，Android versionCode 为 4，协议为 3。首版 v0.1.0 保留供历史下载。
 
-安装 Node.js 22+ 并准备 ADB，解压运行包后，在解压目录执行下面的命令，生成包含实际路径的 MCP 客户端配置。
+安装 Node.js 22+，解压运行包后，在解压目录执行下面的命令，生成包含实际路径的 MCP 客户端配置。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/export-mcp-config.ps1
 ```
 
-运行包包含编译后的服务和生产依赖，可直接启动，无需安装 npm 依赖或编译 Android。Node.js、ADB 和 scrcpy 需要单独准备。可运行 `npm.cmd run setup:scrcpy` 下载并校验官方 scrcpy，然后重新导出配置。首次连接选中的设备会安装辅助 APK。Root 与 Shizuku 仍需在手机端授权。更多安装说明见运行包中的 `README-RELEASE.md`。
+运行包包含编译后的服务和生产依赖，可直接启动，无需安装 npm 依赖或编译 Android。Node.js 需要单独安装，ADB 工具和独立投屏还需准备 ADB 与 scrcpy。使用辅助 APK 局域网直连时，可侧载 APK 并在手机完成系统授权，MCP 设置 `ANDROID_MCP_AUTO_SETUP=0` 后无需 ADB。可运行 `npm.cmd run setup:scrcpy` 下载并校验官方 scrcpy，然后重新导出配置。首次通过 ADB 连接选中的设备会安装辅助 APK。Root 与 Shizuku 仍需在手机端授权。更多安装说明见运行包中的 `README-RELEASE.md`。
 
 从源码生成发布产物时，先完成服务、辅助端和示例 APK 构建，再运行 `npm.cmd run package:release`。解压生成的 ZIP 后，可用 `npm.cmd run verify:release -- "解压后的运行目录"` 验证实际运行包。`package:release -- -Offline` 使用本机 npm 缓存。
 
